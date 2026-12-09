@@ -1,0 +1,39 @@
+# Parcelry local stack. Each service is plain Node.js with no dependencies.
+services:
+  gateway:
+    build: ./services/gateway
+    command: node src/index.js
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      ORDERS_URL: http://orders:8081
+    depends_on:
+      - orders
+
+  orders:
+    build: ./services/orders
+    command: node src/index.js
+    environment:
+      PORT: "8081"
+      DATABASE_URL: postgres://parcelry@postgres:5432/parcelry
+      INVENTORY_URL: http://inventory:8082
+    depends_on:
+      - postgres
+      - inventory
+
+  inventory:
+    build: ./services/inventory
+    command: node src/index.js
+    environment:
+      PORT: "8082"
+      DATABASE_URL: postgres://parcelry@postgres:5432/parcelry
+    depends_on:
+      - postgres
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: parcelry
+      POSTGRES_DB: parcelry
+      POSTGRES_HOST_AUTH_METHOD: trust
