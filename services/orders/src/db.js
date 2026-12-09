@@ -27,4 +27,14 @@ function findOrder(id) {
   return orders.get(id) || null;
 }
 
-module.exports = { insertOrder, findOrder };
+// Move a pending order to its final status. Returns the updated row, or
+// null when the order is unknown or was already settled (duplicate event).
+function settleOrder(id, status, reason) {
+  const order = orders.get(id);
+  if (!order || order.status !== "pending") return null;
+  order.status = status;
+  if (reason) order.reason = reason;
+  return order;
+}
+
+module.exports = { insertOrder, findOrder, settleOrder };
