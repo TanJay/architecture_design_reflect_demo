@@ -17,10 +17,10 @@ services:
     environment:
       PORT: "8081"
       DATABASE_URL: postgres://parcelry@postgres:5432/parcelry
-      INVENTORY_URL: http://inventory:8082
+      NATS_URL: nats://nats:4222
     depends_on:
       - postgres
-      - inventory
+      - nats
 
   inventory:
     build: ./services/inventory
@@ -28,8 +28,19 @@ services:
     environment:
       PORT: "8082"
       DATABASE_URL: postgres://parcelry@postgres:5432/parcelry
+      NATS_URL: nats://nats:4222
     depends_on:
       - postgres
+      - nats
+
+  notifications:
+    build: ./services/notifications
+    command: node src/index.js
+    environment:
+      PORT: "8083"
+      NATS_URL: nats://nats:4222
+    depends_on:
+      - nats
 
   postgres:
     image: postgres:17
@@ -37,3 +48,6 @@ services:
       POSTGRES_USER: parcelry
       POSTGRES_DB: parcelry
       POSTGRES_HOST_AUTH_METHOD: trust
+
+  nats:
+    image: nats:2.11

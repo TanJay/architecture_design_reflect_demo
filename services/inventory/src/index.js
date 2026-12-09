@@ -1,22 +1,34 @@
 // Parcelry inventory service: owns stock levels and reservations.
-const { createServer, readJson, sendJson } = require("./http");
+// Reservations are driven by events; HTTP is only used to read stock levels.
+const { createServer, sendJson } = require("./http");
 const db = require("./db");
 const { reserve } = require("./stock");
+const { publish, subscribe } = require("./bus");
 
 const PORT = Number(process.env.PORT || 8082);
 
-// Map a failed reservation to an HTTP status code.
-const FAILURE_STATUS = { invalid: 400, unknown_sku: 404, insufficient: 409 };
-
-// Reserve stock for an order. Called by the orders service.
-async function reserveStock(req, res) {
-  const body = await readJson(req);
-  const result = reserve(body.sku, body.quantity);
-  if (!result.ok) {
-    return sendJson(res, FAILURE_STATUS[result.code], { reserved: false, reason: result.reason });
+// Every placed order asks for stock. Answer with exactly one outcome event.
+subscribe("order.placed", (event) => {
+  const result = reserve(event.sku, event.quantity);
+  if (result.ok) {
+    publish("stock.reserved", {
+      orderId: event.orderId,
+      sku: event.sku,
+      quantity: event.quantity,
+      email: event.email,
+      remaining: result.remaining,
+    });
+    return;
   }
-  sendJson(res, 200, { reserved: true, sku: body.sku, remaining: result.remaining });
-}
+  console.log(`[inventory] rejected order ${event.orderId}: ${result.reason}`);
+  publish("stock.rejected", {
+    orderId: event.orderId,
+    sku: event.sku,
+    quantity: event.quantity,
+    email: event.email,
+    reason: result.reason,
+  });
+});
 
 // Report the current stock level for one SKU.
 async function getStock(req, res, params) {
@@ -26,7 +38,6 @@ async function getStock(req, res, params) {
 }
 
 const routes = {
-  "POST /inventory/reserve": reserveStock,
   "GET /inventory/:sku": getStock,
 };
 
